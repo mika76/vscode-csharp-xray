@@ -1,0 +1,39 @@
+{
+  "name": "csharp-xray",
+  "displayName": "C# X-Ray",
+  "description": "See what the C# compiler produces: browse source generator output in the Explorer.",
+  "version": "0.0.1",
+  "publisher": "mladenmihajlovic",
+  "license": "MIT",
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Programming Languages", "Other"],
+  "keywords": ["C#", "csharp", "source generator", "roslyn", "generated files"],
+  "extensionDependencies": ["ms-dotnettools.csharp"],
+  "main": "./out/extension.js",
+  "activationEvents": ["workspaceContains:**/*.csproj"],
+  "contributes": {
+    "views": {
+      "explorer": [
+        { "id": "csharpXray.generatedFiles", "name": "Generated Files", "icon": "$(file-code)" }
+      ]
+    },
+    "commands": [
+      { "command": "csharpXray.refresh", "title": "Refresh", "category": "C# X-Ray", "icon": "$(refresh)" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "csharpXray.refresh", "when": "view == csharpXray.generatedFiles", "group": "navigation" }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "package": "npx @vscode/vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.95.0",
+    "typescript": "^5.9.0"
+  }
+}

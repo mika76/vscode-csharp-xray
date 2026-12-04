@@ -5,6 +5,14 @@
   "version": "0.0.2",
   "publisher": "mladenmihajlovic",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mika76/vscode-csharp-xray.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mika76/vscode-csharp-xray/issues"
+  },
+  "homepage": "https://github.com/mika76/vscode-csharp-xray#readme",
   "engines": {
     "vscode": "^1.95.0"
   },
@@ -79,7 +87,7 @@
     "vscode:prepublish": "npm run -s compile",
     "compile": "tsc -p .",
     "watch": "tsc -watch -p .",
-    "package": "vsce package --allow-missing-repository --no-rewrite-relative-links",
+    "package": "vsce package",
     "test": "npm run -s compile && node --test \"out/test/unit/**/*.test.js\"",
     "test:integration": "npm run -s compile && node out/test/runIntegration.js"
   },

@@ -67,8 +67,9 @@ export async function run(): Promise<void> {
  * Adding and removing a [Describe] class, then pressing Rerun Source Generators, updates the tree
  * without a manual refresh.
  *
- * Rerun is needed because in the default (Balanced) mode a save alone did not rerun generators in
- * this test window (C# extension without C# Dev Kit), although the setting's description says it should.
+ * The test first waits to see whether the save alone reruns generators (logged as SAVE-ONLY /
+ * DELETE-ONLY, not asserted). In the default (Balanced) mode it didn't, with the C# extension on its
+ * own, although the setting's description says it should; then Rerun is pressed.
  */
 async function testAutoRefresh(api: TestApi): Promise<void> {
     await vscode.commands.executeCommand('csharpXray.generatedFiles.focus'); // auto-refresh only runs while visible
@@ -87,19 +88,32 @@ async function testAutoRefresh(api: TestApi): Promise<void> {
         const editor = await vscode.window.showTextDocument(file);
         await editor.edit(e => e.insert(new vscode.Position(editor.document.lineCount, 0), '// probe\n'));
         assert.ok(await editor.document.save(), 'save probe file');
-        // Rerun only helps once Roslyn has added the new file to the project.
-        assert.ok(await waitForAsync(async () => {
-            const symbols = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
-                'vscode.executeWorkspaceSymbolProvider', 'AutoRefreshProbe');
-            return symbols.some(x => x.location.uri.scheme === 'file');
-        }, 60_000), 'Roslyn should see the new class');
-        await vscode.commands.executeCommand('csharpXray.rerunGenerators');
+        // Does a save alone rerun generators? Logged, not asserted: in Balanced mode it depends on the setup.
+        const savedAt = Date.now();
+        const bySave = await waitFor(has, 20_000);
+        console.log(`SAVE-ONLY (Dev Kit ${process.env.WITH_DEVKIT ? 'on' : 'off'}): `
+            + (bySave ? `generated file appeared ${Date.now() - savedAt} ms after save` : 'no generated file within 20 s'));
+        if (!bySave) {
+            // Rerun only helps once Roslyn has added the new file to the project.
+            assert.ok(await waitForAsync(async () => {
+                const symbols = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
+                    'vscode.executeWorkspaceSymbolProvider', 'AutoRefreshProbe');
+                return symbols.some(x => x.location.uri.scheme === 'file');
+            }, 60_000), 'Roslyn should see the new class');
+            await vscode.commands.executeCommand('csharpXray.rerunGenerators');
+        }
         assert.ok(await waitFor(has, 60_000), `${generated} should appear after creating the file`);
         console.log(`Auto-refresh picked up ${generated}`);
     } finally {
         const remove = new vscode.WorkspaceEdit();
         remove.deleteFile(file, { ignoreIfNotExists: true });
         await vscode.workspace.applyEdit(remove);
+    }
+    const deletedAt = Date.now();
+    const byDelete = await waitFor(() => !has(), 20_000);
+    console.log(`DELETE-ONLY (Dev Kit ${process.env.WITH_DEVKIT ? 'on' : 'off'}): `
+        + (byDelete ? `generated file went away ${Date.now() - deletedAt} ms after delete` : 'still there after 20 s'));
+    if (!byDelete) {
         await vscode.commands.executeCommand('csharpXray.rerunGenerators');
     }
     assert.ok(await waitFor(() => !has(), 60_000), `${generated} should disappear after deleting the file`);

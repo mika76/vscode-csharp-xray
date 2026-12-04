@@ -26,8 +26,8 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
         private readonly log: vscode.LogOutputChannel,
     ) {}
 
-    /** Re-runs discovery and redraws the tree. */
-    async refresh(): Promise<void> {
+    /** Re-runs discovery and redraws the tree. Returns what was found, or undefined if superseded. */
+    async refresh(): Promise<readonly GeneratedDocument[] | undefined> {
         this.loading?.cancel();
         const cts = (this.loading = new vscode.CancellationTokenSource());
         const found: GeneratedDocument[] = [];
@@ -45,11 +45,12 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
                 this.log.warn(`${source.name} failed after ${Date.now() - started} ms: ${err instanceof Error ? err.message : String(err)}`);
             }
             if (cts.token.isCancellationRequested) {
-                return;
+                return undefined;
             }
         }
         this.docs = found;
         this.changed.fire(undefined);
+        return found;
     }
 
     getChildren(node?: Node): Node[] {

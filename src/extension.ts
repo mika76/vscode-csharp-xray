@@ -2,9 +2,15 @@ import * as vscode from 'vscode';
 import { RoslynClient } from './csharpExtension';
 import { DiskSource } from './diskSource';
 import { SymbolSource } from './symbolSource';
+import { GeneratedDocument } from './model';
 import { DocumentSource, GeneratedFilesTree } from './tree';
 
-export function activate(context: vscode.ExtensionContext): void {
+/** Returned from activate() for the integration tests. Not a supported API. */
+export interface TestApi {
+    refresh(): Promise<readonly GeneratedDocument[] | undefined>;
+}
+
+export function activate(context: vscode.ExtensionContext): TestApi {
     const log = vscode.window.createOutputChannel('C# X-Ray', { log: true });
     // Connect once; retry on the next refresh if it failed (e.g. the server was still starting).
     let client: Promise<RoslynClient> | undefined;
@@ -24,6 +30,7 @@ export function activate(context: vscode.ExtensionContext): void {
     );
 
     void tree.refresh();
+    return { refresh: () => tree.refresh() };
 }
 
 export function deactivate(): void {}

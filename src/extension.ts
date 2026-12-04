@@ -1,10 +1,19 @@
 import * as vscode from 'vscode';
+import { RoslynClient } from './csharpExtension';
 import { DiskSource } from './diskSource';
+import { SymbolSource } from './symbolSource';
 import { DocumentSource, GeneratedFilesTree } from './tree';
 
 export function activate(context: vscode.ExtensionContext): void {
     const log = vscode.window.createOutputChannel('C# X-Ray', { log: true });
-    const sources: DocumentSource[] = [new DiskSource()];
+    // Connect once; retry on the next refresh if it failed (e.g. the server was still starting).
+    let client: Promise<RoslynClient> | undefined;
+    const connect = () => (client ??= RoslynClient.connect().catch(err => {
+        client = undefined;
+        throw err;
+    }));
+    // Live documents first; files on disk only if Roslyn finds none.
+    const sources: DocumentSource[] = [new SymbolSource(connect), new DiskSource()];
     const tree = new GeneratedFilesTree(sources, log);
 
     context.subscriptions.push(

@@ -1,82 +1,82 @@
 # C# X-Ray
 
-See what the C# compiler produces for your code, right in VS Code.
+**See the code your source generators write, right in VS Code.**
 
-## Generated Files
+`[GeneratedRegex]`, System.Text.Json, `[LibraryImport]`, CommunityToolkit.Mvvm and your own generators all add code to your project that you never see in the Explorer. Visual Studio shows it under *Dependencies → Analyzers*; VS Code doesn't ([microsoft/vscode-dotnettools#362](https://github.com/microsoft/vscode-dotnettools/issues/362)). C# X-Ray adds a **Generated Files** view that does.
 
-Source generators (`[GeneratedRegex]`, System.Text.Json, `[LibraryImport]`, CommunityToolkit.Mvvm and many more) add code that never appears in the Explorer. Visual Studio lists it under *Dependencies → Analyzers*; VS Code's Solution Explorer doesn't ([microsoft/vscode-dotnettools#362](https://github.com/microsoft/vscode-dotnettools/issues/362)).
+![The Generated Files view next to a generated file open in the editor](images/generated-files.png)
 
-C# X-Ray adds a **Generated Files** view to the Explorer sidebar:
+## Features
 
-```text
-GENERATED FILES
-└─ Sample
-   ├─ JsonSourceGenerator      System.Text.Json.SourceGeneration
-   │  ├─ SampleJsonContext.g.cs
-   │  └─ SampleJsonContext.Person.g.cs
-   ├─ LibraryImportGenerator   Microsoft.Interop.LibraryImportGenerator
-   │  └─ LibraryImports.g.cs
-   └─ RegexGenerator           System.Text.RegularExpressions.Generator
-      └─ RegexGenerator.g.cs
+- **Every generated file, by project and generator.** Find what a generator produced without building or digging through `obj/`.
+- **Live code.** Files open straight from the C# language server, with colors, hover and Go to Definition. What you see is what the compiler sees right now.
+- **One entry per file, even with several target frameworks.** A project that targets `net8.0` and `net9.0` appears once. If a file's code differs between frameworks, it expands so you can open each version.
+- **Stays up to date.** The view refreshes after you save, build or change files.
+- **Lightweight.** No extra .NET process, no files written into your project, no settings changed.
+
+## Getting started
+
+1. Install C# X-Ray. It installs the [C# extension](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) too if you don't have it. C# Dev Kit is optional.
+2. Open a folder with a C# project.
+3. In the Explorer sidebar, expand **Generated Files**. (Drag it higher if you like.)
+
+The files appear once the C# extension has loaded your projects. On a big solution that can take a minute.
+
+## Using the view
+
+| | |
+|---|---|
+| **Click a file** | Opens the generated code. For a project with several frameworks, it opens the newest framework's version. |
+| **"differs by framework"** | Expand the file to open the version for a specific framework. |
+| **A framework next to a file** | The file is only generated for that framework. |
+| ↻ **Refresh** | Reloads the list. |
+| ▷ **Rerun Source Generators** | Asks the C# extension to run the generators again, then reloads the list. |
+
+## When a change doesn't show up
+
+By default, the C# extension reruns generators when you **save**, **build** or press **Rerun Source Generators**, not while you type. A file you just deleted or renamed stays in the list until one of those happens.
+
+If a change is missing, press **Rerun Source Generators** (▷) in the view's title bar. To have generators run as you type instead, set this, then restart VS Code (it uses more CPU):
+
+```json
+"dotnet.server.sourceGeneratorExecution": "Automatic"
 ```
 
-Click a file to open the **live** generated code from the C# extension, with colors, hover and Go to Definition.
+## Settings
 
-A project that targets several frameworks is shown once, and each file is listed once:
+| Setting | Default | |
+|---|---|---|
+| `csharpXray.autoRefresh` | `true` | Refresh the view after saves, file changes and builds. When off, use the Refresh button. |
 
-```text
-Contoso.Gateway   net6.0, net8.0 · 11
-└─ SampleSourceGenerator  SampleGenerator
-   ├─ Customer.cs
-   ├─ Order.cs              net8.0          ← only generated for net8.0
-   └─ Invoice.cs      differs by framework
-      ├─ net6.0
-      └─ net8.0
-```
+## Troubleshooting
 
-Clicking a file opens the copy for the newest framework. If the copies' text differs, the file expands to one entry per framework.
+- **"Looking for generated files…" doesn't go away.** The C# extension is still loading your projects. If it can't load them, C# X-Ray says so at the top of the view after 30 seconds. Check the C# extension's output or status bar.
+- **A file is missing.** Files that contain no types or members (for example only `[assembly: …]` attributes) can't be found yet; see [Known limitations](#known-limitations).
+- **Something else looks wrong.** The **C# X-Ray** output panel shows when and why the view refreshed, and how long each lookup took.
 
-### Keeping it up to date
+## Known limitations
 
-The tree refreshes by itself when the projects finish loading, after you save or add, delete or rename files, and after a build task. It only refreshes while the view is visible. Turn this off with `"csharpXray.autoRefresh": false`.
+- The C# extension has no way to list generated files, so C# X-Ray finds them through symbol search. A generated file that declares no types or members won't show up.
+- If the C# extension finds nothing, the view falls back to files written to `obj/` by `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>`. Those come from your last build and can be out of date; the view says so at the top.
+- In a project with several target frameworks, a save may update only one framework's version, so a file can show "differs by framework" until you build or press **Rerun Source Generators**.
+- Breakpoints in generated files probably don't work yet.
 
-The tree shows what the C# language server has generated. By default (`"dotnet.server.sourceGeneratorExecution": "Balanced"`) the language server reruns generators when you save a file, build, or ask it to; not while you type. Deleting or renaming a file doesn't rerun them, and neither does saving a new file before the language server has added it to the project. If a change doesn't show up:
+## Coming later
 
-- press **Rerun Source Generators** in the view's title bar (or build), or
-- set `"dotnet.server.sourceGeneratorExecution": "Automatic"` so generators run as you type (costs more CPU; needs a restart).
-
-### What it does not do
-
-- It doesn't start its own .NET process, write files into your project, or change your settings. It only asks the C# extension's language server.
-- No build is needed.
-
-### Requirements
-
-- The [C# extension](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (installed automatically). C# Dev Kit is optional.
-
-### Known limitations
-
-- Roslyn has no request that lists generated files, so C# X-Ray finds them through symbol search. A generated file that declares no types or members (for example only assembly attributes) won't show up.
-- If the language server finds nothing, C# X-Ray falls back to files written by `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` under `obj/`. Those are from your last build and can be stale.
-- Breakpoints in live generated documents probably don't bind yet; see [ROADMAP.md](ROADMAP.md).
-- If the C# language server isn't ready within 30 s, the view says so at the top, shows files on disk if there are any, and catches up when the server finishes loading.
-- In a project that targets several frameworks, saving a file may rerun generators for only one of them, so the copies can differ until you build or press **Rerun Source Generators**.
-- Timings for each lookup, and why each refresh ran, are in the **C# X-Ray** output panel.
+Ideas for more C# X-Ray views, such as a syntax tree viewer and an IL / lowered C# viewer, are in [ROADMAP.md](ROADMAP.md).
 
 ## Development
 
 ```bash
 npm install
-npm test                  # unit tests
-npm run test:integration  # opens a VS Code window on sample/ (uses your installed VS Code and C# extension)
-WITH_DEVKIT=1 npm run test:integration  # same, with C# Dev Kit loaded too
-npm run package           # builds csharp-xray-<version>.vsix
+npm test                                # unit tests
+npm run test:integration                # opens VS Code on sample/ with your installed C# extension
+WITH_DEVKIT=1 npm run test:integration  # the same, with C# Dev Kit
+npm run package                         # builds csharp-xray-<version>.vsix
 ```
 
-Press F5 in VS Code to run the extension on the `sample/` project.
-
-Planned tools (Syntax Tree, IL / Lowered C#) are described in [ROADMAP.md](ROADMAP.md).
+Press F5 in VS Code to try the extension on the `sample/` project.
 
 ## License
 
-MIT
+[MIT](LICENSE)

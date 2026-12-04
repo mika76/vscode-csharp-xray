@@ -11,18 +11,19 @@ interface CSharpExports {
     initializationFinished?: () => Promise<void>;
     experimental?: {
         /**
-         * Typed as taking vscode-languageclient's RequestType, but it is passed straight to
-         * LanguageClient.sendRequest, which also accepts a method name. We pass a string so we
-         * don't need vscode-languageclient: a look-alike RequestType object fails, because
-         * vscode-jsonrpc compares its `parameterStructures` by identity.
+         * Typed as taking vscode-languageclient's RequestType. The C# extension rebuilds that type from
+         * `method` and `parameterStructures` (which may be the string 'auto'), so a plain object is
+         * enough and we don't need vscode-languageclient at runtime.
+         * See dotnet/vscode-csharp src/lsptoolshost/extensions/roslynLanguageServerExportChannel.ts.
+         * (A bare method string is NOT enough: it arrives without a method and crashes the server.)
          */
-        sendServerRequest: (method: string, params: unknown, token: vscode.CancellationToken) => Promise<unknown>;
+        sendServerRequest: (type: { method: string; parameterStructures: 'auto' }, params: unknown, token: vscode.CancellationToken) => Promise<unknown>;
     };
 }
 
 /** Talks to Roslyn's language server through the C# extension. */
 export class RoslynClient {
-    private constructor(private readonly exports: CSharpExports) {}
+    private constructor(private readonly api: CSharpExports) {}
 
     /** Activates the C# extension and waits until its language server is ready. */
     static async connect(): Promise<RoslynClient> {
@@ -30,18 +31,19 @@ export class RoslynClient {
         if (!ext) {
             throw new Error(`${CSharpExtensionId} is not installed`);
         }
-        const exports = await ext.activate();
-        if (exports.isLimitedActivation) {
+        // Not named `exports`: in CommonJS output that would shadow the module's own exports object.
+        const api = await ext.activate();
+        if (api.isLimitedActivation) {
             throw new Error('The C# extension is in limited mode (e.g. an untrusted workspace)');
         }
-        if (!exports.experimental?.sendServerRequest) {
+        if (!api.experimental?.sendServerRequest) {
             throw new Error('This version of the C# extension does not let other extensions send requests');
         }
-        await exports.initializationFinished?.();
-        return new RoslynClient(exports);
+        await api.initializationFinished?.();
+        return new RoslynClient(api);
     }
 
     request<T>(method: string, params: unknown, token: vscode.CancellationToken): Promise<T> {
-        return this.exports.experimental!.sendServerRequest(method, params, token) as Promise<T>;
+        return this.api.experimental!.sendServerRequest({ method, parameterStructures: 'auto' }, params, token) as Promise<T>;
     }
 }

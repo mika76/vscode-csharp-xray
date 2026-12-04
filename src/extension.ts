@@ -1,9 +1,19 @@
 import * as vscode from 'vscode';
+import { DocumentSource, GeneratedFilesTree } from './tree';
 
 export function activate(context: vscode.ExtensionContext): void {
-    const output = vscode.window.createOutputChannel('C# X-Ray', { log: true });
-    context.subscriptions.push(output);
-    output.info('C# X-Ray activated');
+    const log = vscode.window.createOutputChannel('C# X-Ray', { log: true });
+    const sources: DocumentSource[] = [];
+    const tree = new GeneratedFilesTree(sources, log);
+
+    context.subscriptions.push(
+        log,
+        tree,
+        vscode.window.registerTreeDataProvider('csharpXray.generatedFiles', tree),
+        vscode.commands.registerCommand('csharpXray.refresh', () => tree.refresh()),
+    );
+
+    void tree.refresh();
 }
 
 export function deactivate(): void {}

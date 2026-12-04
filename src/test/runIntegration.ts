@@ -9,6 +9,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { runTests } from '@vscode/test-electron';
 
 const root = path.resolve(__dirname, '../..');
@@ -60,7 +61,14 @@ function prepareUserData(): string {
     return userData;
 }
 
+/** The language server loads TemplateGenerator from its build output, so it must be built first. */
+function buildSample(): void {
+    console.log('Building sample/');
+    execFileSync('dotnet', ['build', path.join(root, 'sample', 'Sample.slnx'), '-v', 'q', '-nologo'], { stdio: 'inherit' });
+}
+
 async function main(): Promise<void> {
+    buildSample();
     const vscodeExecutablePath = process.env.VSCODE_PATH ?? defaultVsCodePath();
     try {
         await runTests({

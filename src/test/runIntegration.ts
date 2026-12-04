@@ -6,6 +6,9 @@
  *
  * Environment overrides: VSCODE_PATH (the VS Code executable), VSCODE_EXTENSIONS (extensions folder).
  * WITH_DEVKIT=1 also loads C# Dev Kit (off by default, so the C# extension runs on its own).
+ * TEST_DOTNET_DIR puts that .NET folder first on PATH for the test window. With WITH_DEVKIT=1 it
+ * defaults to Microsoft's install location on macOS: C# Dev Kit can't load Homebrew's .NET runtime
+ * into its Microsoft-signed process ("different Team IDs").
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -67,6 +70,11 @@ function prepareUserData(): string {
         'extensions.autoCheckUpdates': false,
         'telemetry.telemetryLevel': 'off',
         'security.workspace.trust.enabled': false,
+        // VS Code on macOS takes PATH from the login shell, so also name the runtime explicitly.
+        ...(testDotnetDir ? {
+            'dotnetAcquisitionExtension.existingDotnetPath': ['ms-dotnettools.csharp', 'ms-dotnettools.csdevkit']
+                .map(extensionId => ({ extensionId, path: path.join(testDotnetDir, 'dotnet') })),
+        } : {}),
     }, null, 2));
     return userData;
 }
@@ -77,9 +85,23 @@ function buildSample(): void {
     execFileSync('dotnet', ['build', path.join(root, 'sample', 'Sample.slnx'), '-v', 'q', '-nologo'], { stdio: 'inherit' });
 }
 
+const testDotnetDir = process.env.TEST_DOTNET_DIR
+    ?? (withDevKit && process.platform === 'darwin' && fs.existsSync('/usr/local/share/dotnet/dotnet') ? '/usr/local/share/dotnet' : undefined);
+
+/** Puts the chosen .NET first on PATH for the test window (after the sample is built). */
+function useDotnet(): void {
+    const dir = testDotnetDir;
+    if (dir) {
+        console.log(`.NET for the test window: ${dir}`);
+        process.env.PATH = `${dir}${path.delimiter}${process.env.PATH ?? ''}`;
+        process.env.DOTNET_ROOT = dir;
+    }
+}
+
 async function main(): Promise<void> {
     console.log(`C# Dev Kit: ${withDevKit ? 'on' : 'off'}`);
     buildSample();
+    useDotnet();
     const vscodeExecutablePath = process.env.VSCODE_PATH ?? defaultVsCodePath();
     try {
         await runTests({

@@ -42,6 +42,9 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
                     break;
                 }
             } catch (err) {
+                if (cts.token.isCancellationRequested) {
+                    return undefined; // A newer refresh replaced this one; not a failure.
+                }
                 this.log.warn(`${source.name} failed after ${Date.now() - started} ms: ${err instanceof Error ? err.message : String(err)}`);
             }
             if (cts.token.isCancellationRequested) {

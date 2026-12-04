@@ -59,7 +59,73 @@ export async function run(): Promise<void> {
     for (const file of knownMissing) {
         assert.ok(!docs.some(d => d.hintName === file), `${file} was found: the known gap is fixed, update the test and README`);
     }
+    await testAutoRefresh(api);
     console.log('Integration tests passed');
+}
+
+/**
+ * Adding and removing a [Describe] class, then pressing Rerun Source Generators, updates the tree
+ * without a manual refresh.
+ *
+ * Rerun is needed because in the default (Balanced) mode a save alone did not rerun generators in
+ * this test window (C# extension without C# Dev Kit), although the setting's description says it should.
+ */
+async function testAutoRefresh(api: TestApi): Promise<void> {
+    await vscode.commands.executeCommand('csharpXray.generatedFiles.focus'); // auto-refresh only runs while visible
+    const folder = vscode.workspace.workspaceFolders![0].uri;
+    const file = vscode.Uri.joinPath(folder, 'Sample', 'AutoRefreshProbe.cs');
+    const generated = 'Describe/AutoRefreshProbe.g.cs';
+    const has = () => api.documents()?.some(d => d.hintName === generated) ?? false;
+
+    try {
+        const create = new vscode.WorkspaceEdit();
+        create.createFile(file, {
+            contents: Buffer.from('namespace Sample;\n\n[TemplateGenerator.Describe]\npublic partial class AutoRefreshProbe\n{\n    public int Value { get; set; }\n}\n'),
+        });
+        assert.ok(await vscode.workspace.applyEdit(create), 'create probe file');
+        // Like a user: open, type, save. Roslyn's default (Balanced) mode reruns generators on save.
+        const editor = await vscode.window.showTextDocument(file);
+        await editor.edit(e => e.insert(new vscode.Position(editor.document.lineCount, 0), '// probe\n'));
+        assert.ok(await editor.document.save(), 'save probe file');
+        // Rerun only helps once Roslyn has added the new file to the project.
+        assert.ok(await waitForAsync(async () => {
+            const symbols = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
+                'vscode.executeWorkspaceSymbolProvider', 'AutoRefreshProbe');
+            return symbols.some(x => x.location.uri.scheme === 'file');
+        }, 60_000), 'Roslyn should see the new class');
+        await vscode.commands.executeCommand('csharpXray.rerunGenerators');
+        assert.ok(await waitFor(has, 60_000), `${generated} should appear after creating the file`);
+        console.log(`Auto-refresh picked up ${generated}`);
+    } finally {
+        const remove = new vscode.WorkspaceEdit();
+        remove.deleteFile(file, { ignoreIfNotExists: true });
+        await vscode.workspace.applyEdit(remove);
+        await vscode.commands.executeCommand('csharpXray.rerunGenerators');
+    }
+    assert.ok(await waitFor(() => !has(), 60_000), `${generated} should disappear after deleting the file`);
+    console.log(`Auto-refresh removed ${generated}`);
+}
+
+async function waitForAsync(condition: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        if (await condition()) {
+            return true;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    return condition();
+}
+
+async function waitFor(condition: () => boolean, timeoutMs: number): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        if (condition()) {
+            return true;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    return condition();
 }
 
 function find(docs: readonly GeneratedDocument[], generator: string, file: string): GeneratedDocument | undefined {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Added an icon.
+- README links to the Marketplace.
+
 ## 0.1.0
 
 First release.

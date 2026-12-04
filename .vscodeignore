@@ -6,3 +6,4 @@ tsconfig.json
 ROADMAP.md
 out/test/**
 .gitignore
+images/icon.svg

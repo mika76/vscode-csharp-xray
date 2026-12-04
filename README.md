@@ -1,6 +1,10 @@
+<img src="images/icon.png" alt="" width="96" align="right">
+
 # C# X-Ray
 
 **See the code your source generators write, right in VS Code.**
+
+**[Install from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=mika76.csharp-xray)**, or search for "C# X-Ray" in VS Code's Extensions view.
 
 `[GeneratedRegex]`, System.Text.Json, `[LibraryImport]`, CommunityToolkit.Mvvm and your own generators all add code to your project that you never see in the Explorer. Visual Studio shows it under *Dependencies → Analyzers*; VS Code doesn't ([microsoft/vscode-dotnettools#362](https://github.com/microsoft/vscode-dotnettools/issues/362)). C# X-Ray adds a **Generated Files** view that does.
 
@@ -16,7 +20,7 @@
 
 ## Getting started
 
-1. Install C# X-Ray. It installs the [C# extension](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) too if you don't have it. C# Dev Kit is optional.
+1. Install [C# X-Ray from the Marketplace](https://marketplace.visualstudio.com/items?itemName=mika76.csharp-xray). It installs the [C# extension](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) too if you don't have it. C# Dev Kit is optional.
 2. Open a folder with a C# project.
 3. In the Explorer sidebar, expand **Generated Files**. (Drag it higher if you like.)
 

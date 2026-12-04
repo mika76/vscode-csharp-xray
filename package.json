@@ -2,8 +2,13 @@
   "name": "csharp-xray",
   "displayName": "C# X-Ray",
   "description": "See what the C# compiler produces: browse source generator output in the Explorer.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "mika76",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#2A1170",
+    "theme": "dark"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

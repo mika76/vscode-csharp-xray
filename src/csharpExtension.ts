@@ -17,6 +17,9 @@ interface CSharpExports {
          * See dotnet/vscode-csharp src/lsptoolshost/extensions/roslynLanguageServerExportChannel.ts.
          * (A bare method string is NOT enough: it arrives without a method and crashes the server.)
          */
+        languageServerEvents?: {
+            onServerStateChange: vscode.Event<{ state: number; workspaceLabel?: string }>;
+        };
         sendServerRequest: (type: { method: string; parameterStructures: 'auto' }, params: unknown, token: vscode.CancellationToken) => Promise<unknown>;
     };
 }
@@ -41,6 +44,19 @@ export class RoslynClient {
         }
         await api.initializationFinished?.();
         return new RoslynClient(api);
+    }
+
+    /**
+     * Fires when Roslyn has finished loading (or reloading) the projects.
+     * ServerState.ProjectInitializationComplete in dotnet/vscode-csharp src/lsptoolshost/server/languageServerEvents.ts.
+     */
+    onProjectsLoaded(listener: () => void): vscode.Disposable {
+        const ProjectInitializationComplete = 3;
+        return this.api.experimental?.languageServerEvents?.onServerStateChange(e => {
+            if (e.state === ProjectInitializationComplete) {
+                listener();
+            }
+        }) ?? new vscode.Disposable(() => {});
     }
 
     request<T>(method: string, params: unknown, token: vscode.CancellationToken): Promise<T> {

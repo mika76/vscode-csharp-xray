@@ -26,6 +26,11 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
         private readonly log: vscode.LogOutputChannel,
     ) {}
 
+    /** What the tree currently shows; undefined before the first refresh finishes. */
+    get documents(): readonly GeneratedDocument[] | undefined {
+        return this.docs;
+    }
+
     /** Re-runs discovery and redraws the tree. Returns what was found, or undefined if superseded. */
     async refresh(): Promise<readonly GeneratedDocument[] | undefined> {
         this.loading?.cancel();

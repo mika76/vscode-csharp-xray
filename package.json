@@ -42,16 +42,37 @@
         "title": "Refresh",
         "category": "C# X-Ray",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "csharpXray.rerunGenerators",
+        "title": "Rerun Source Generators",
+        "category": "C# X-Ray",
+        "icon": "$(run-all)"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "csharpXray.rerunGenerators",
+          "when": "view == csharpXray.generatedFiles",
+          "group": "navigation"
+        },
         {
           "command": "csharpXray.refresh",
           "when": "view == csharpXray.generatedFiles",
           "group": "navigation"
         }
       ]
+    },
+    "configuration": {
+      "title": "C# X-Ray",
+      "properties": {
+        "csharpXray.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refresh Generated Files automatically after saving files, building, or when the projects finish loading."
+        }
+      }
     }
   },
   "scripts": {

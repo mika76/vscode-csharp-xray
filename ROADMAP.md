@@ -45,9 +45,11 @@ Clicking a file opens the real `roslyn-source-generated://` document, not a copy
 - Does an empty workspace symbol search return anything? Decides how good fallback 2 is.
 - ~~How do we refresh when generators re-run?~~ **Done:** refresh on save, file changes, build end and project load, plus one follow-up 4 s later; only while the view is visible. There is still no Roslyn notification for "generated documents changed".
 - ~~A "rerun generators" button?~~ **Done** (calls `csharp.rerunSourceGenerators`). Related: [microsoft/vscode-dotnettools#3345](https://github.com/microsoft/vscode-dotnettools/issues/3345).
-- **Save doesn't rerun generators.** Observed 2026-12-04 with the C# extension 2.160.4 on its own (no C# Dev Kit), Balanced mode: after saving a new `[Describe]` class, no generated file appeared within 20 s; after deleting it, the generated file stayed for 20 s. Rerun Source Generators fixed both. The setting's description says Balanced reruns on save. Still open:
-  - **With C# Dev Kit: not tested yet.** On this machine C# Dev Kit 3.40.215 can't start its server with Homebrew's .NET 10.0.403. macOS refuses to load Homebrew's `libhostfxr.dylib` into the Microsoft-signed process ("different Team IDs"). Needs a Microsoft-installed .NET SDK (or another machine) to test; run `WITH_DEVKIT=1 npm run test:integration`.
-  - If it's also broken with C# Dev Kit, report it to dotnet/vscode-csharp.
+- **Save doesn't rerun generators.** Tested 2026-12-04 (C# extension 2.160.4, Balanced mode), both on its own and with C# Dev Kit 3.40.215 on Microsoft's .NET 10.0.404:
+  - After saving a new `[Describe]` class, no generated file appeared within 20 s. After deleting it, the generated file stayed for 20 s.
+  - Rerun Source Generators fixed both, in both setups.
+  - The setting's description says Balanced reruns "after an explicit user action, including save". Worth reporting to dotnet/vscode-csharp (repro: `npm run test:integration`, look for the SAVE-ONLY / DELETE-ONLY lines).
+  - Setup note: C# Dev Kit can't run on Homebrew's .NET on macOS (its signed process refuses Homebrew's `libhostfxr.dylib`: "different Team IDs"), and it needs .NET runtime ≥ 10.0.9. The test runner points the test window at `/usr/local/share/dotnet` for `WITH_DEVKIT=1`.
 - **Breakpoints in generated files.** Checked 2026-12-04 with .NET SDK 10.0.403 and `[GeneratedRegex]`:
   - Generated sources are **embedded in the PDB** by default.
   - The PDB records them at `obj/<Config>/<TFM>/<GeneratorAssembly>/<GeneratorType>/<hintName>`. **No file exists there** unless something writes one.

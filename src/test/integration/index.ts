@@ -68,8 +68,8 @@ export async function run(): Promise<void> {
  * without a manual refresh.
  *
  * The test first waits to see whether the save alone reruns generators (logged as SAVE-ONLY /
- * DELETE-ONLY, not asserted). In the default (Balanced) mode it didn't, with the C# extension on its
- * own, although the setting's description says it should; then Rerun is pressed.
+ * DELETE-ONLY, not asserted). In the default (Balanced) mode it didn't, with or without C# Dev Kit,
+ * although the setting's description says it should; then Rerun is pressed.
  */
 async function testAutoRefresh(api: TestApi): Promise<void> {
     await vscode.commands.executeCommand('csharpXray.generatedFiles.focus'); // auto-refresh only runs while visible

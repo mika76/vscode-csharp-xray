@@ -33,7 +33,7 @@ const multi = { frameworks: ['net10.0', 'net9.0'], same: 'Describe/Circle.g.cs',
 
 /** Entry point called by @vscode/test-electron inside the test window. */
 export async function run(): Promise<void> {
-    const ext = vscode.extensions.getExtension<TestApi>('mladenmihajlovic.csharp-xray');
+    const ext = vscode.extensions.getExtension<TestApi>('mika76.csharp-xray');
     assert.ok(ext, 'extension not found');
     const api = await ext.activate();
 

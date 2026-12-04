@@ -3,7 +3,7 @@
   "displayName": "C# X-Ray",
   "description": "See what the C# compiler produces: browse source generator output in the Explorer.",
   "version": "0.1.0",
-  "publisher": "mladenmihajlovic",
+  "publisher": "mika76",
   "license": "MIT",
   "repository": {
     "type": "git",

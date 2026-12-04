@@ -4,9 +4,11 @@ using System.Text.RegularExpressions;
 
 // Three built-in source generators, so the sample needs no NuGet packages:
 // RegexGenerator, System.Text.Json's JsonSourceGenerator and LibraryImportGenerator.
+// Plus TemplateGenerator (../TemplateGenerator), a custom generator using Scriban templates.
 var person = new Person("Ada", 36);
 Console.WriteLine(Patterns.Digits().IsMatch("abc123"));
 Console.WriteLine(JsonSerializer.Serialize(person, SampleJsonContext.Default.Person));
+Console.WriteLine(new Sample.Order { Id = 7, Customer = "Ada" }.Describe());
 
 public record Person(string Name, int Age);
 

@@ -42,7 +42,8 @@ export function activate(context: vscode.ExtensionContext): TestApi {
             return Buffer.from(await vscode.workspace.fs.readFile(doc.uri)).toString('utf8');
         }
         const result = await (await connect()).request<{ text: string } | null>(
-            'workspace/textDocumentContent', { uri: doc.uri.toString() }, token);
+            // Unencoded, like the C# extension sends URIs: Roslyn can't parse a percent-encoded query.
+            'workspace/textDocumentContent', { uri: doc.uri.toString(true) }, token);
         return result?.text ?? '';
     };
     const tree = new GeneratedFilesTree(sources, readText, log);

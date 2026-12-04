@@ -28,6 +28,9 @@ const expected: Expected[] = [
  */
 const knownMissing = ['AssemblyMetadata.g.cs'];
 
+/** sample/Multi targets two frameworks; the tree shows each file once and expands only files that differ. */
+const multi = { frameworks: ['net10.0', 'net9.0'], same: 'Describe/Circle.g.cs', differs: 'Describe/Square.g.cs' };
+
 /** Entry point called by @vscode/test-electron inside the test window. */
 export async function run(): Promise<void> {
     const ext = vscode.extensions.getExtension<TestApi>('mladenmihajlovic.csharp-xray');
@@ -46,6 +49,11 @@ export async function run(): Promise<void> {
         assert.equal(doc.uri.scheme, 'roslyn-source-generated', `${file} should be a live document`);
         assert.match(doc.projectLabel, /^Sample\b/, `${file} should belong to Sample`);
     }
+
+    const differing = [...api.differingFiles()].filter(k => k.startsWith('Multi|'));
+    console.log(`Multi files that differ by framework: ${differing.join('; ') || 'none'}`);
+    assert.ok(differing.some(k => k.endsWith(`|${multi.differs}`)), `${multi.differs} differs (Color is net10.0 only)`);
+    assert.ok(!differing.some(k => k.endsWith(`|${multi.same}`)), `${multi.same} is the same on both`);
 
     const order = find(docs, 'DescribeGenerator', 'Describe/Order.g.cs')!;
     assert.equal(order.generatorAssembly, 'TemplateGenerator', 'generator assembly of a project-reference generator');
@@ -180,7 +188,7 @@ async function waitFor(condition: () => boolean, timeoutMs: number): Promise<boo
 }
 
 function find(docs: readonly GeneratedDocument[], generator: string, file: string): GeneratedDocument | undefined {
-    return docs.find(d => d.generatorType.endsWith(`.${generator}`) && d.hintName === file);
+    return docs.find(d => d.projectLabel.startsWith('Sample') && d.generatorType.endsWith(`.${generator}`) && d.hintName === file);
 }
 
 /** The language server needs a while to load the projects and run generators. */
@@ -189,7 +197,10 @@ async function waitForDocuments(api: TestApi, timeoutMs: number): Promise<readon
     let last: readonly GeneratedDocument[] = [];
     while (Date.now() < deadline) {
         last = (await api.refresh()) ?? last;
-        if (expected.every(e => find(last, e.generator, e.file)?.uri.scheme === 'roslyn-source-generated')) {
+        const live = (project: string, file: string) => last.some(d =>
+            d.projectLabel === project && d.hintName === file && d.uri.scheme === 'roslyn-source-generated');
+        if (expected.every(e => find(last, e.generator, e.file)?.uri.scheme === 'roslyn-source-generated')
+            && multi.frameworks.every(f => live(`Multi (${f})`, multi.same) && live(`Multi (${f})`, multi.differs))) {
             return last;
         }
         await new Promise(resolve => setTimeout(resolve, 3_000));

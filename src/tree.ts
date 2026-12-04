@@ -106,11 +106,23 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
             return;
         }
         const started = Date.now();
-        const differing = await findDiffering(files, doc => this.readText(doc, token), 8, () => token.isCancellationRequested);
+        let failures = 0;
+        const read = async (doc: GeneratedDocument) => {
+            try {
+                return await this.readText(doc, token);
+            } catch (err) {
+                if (failures++ === 0) {
+                    this.log.warn(`Couldn't read ${doc.uri.toString()}: ${err instanceof Error ? err.message : String(err)}`);
+                }
+                throw err;
+            }
+        };
+        const differing = await findDiffering(files, read, 8, () => token.isCancellationRequested);
         if (token.isCancellationRequested) {
             return;
         }
-        this.log.info(`Compared ${files.length} file(s) across frameworks in ${Date.now() - started} ms: ${differing.size} differ`);
+        this.log.info(`Compared ${files.length} file(s) across frameworks in ${Date.now() - started} ms: `
+            + `${differing.size} differ${failures ? `, ${failures} read(s) failed` : ''}`);
         const same = differing.size === this.differing.size && [...differing].every(k => this.differing.has(k));
         this.differing = differing;
         if (!same) {

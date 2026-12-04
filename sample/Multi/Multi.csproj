@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Targets two frameworks, so C# X-Ray has to merge them. Kept apart from Sample: with several
+       frameworks, the C# extension (11.10.7) doesn't add a newly created file to the project,
+       which the auto-refresh test in Sample relies on. -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net9.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TemplateGenerator/TemplateGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

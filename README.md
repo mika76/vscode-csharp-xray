@@ -45,6 +45,7 @@ The tree shows what the C# language server has generated, and the language serve
 - Roslyn has no request that lists generated files, so C# X-Ray finds them through symbol search. A generated file that declares no types or members (for example only assembly attributes) won't show up.
 - If the language server finds nothing, C# X-Ray falls back to files written by `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` under `obj/`. Those are from your last build and can be stale.
 - Breakpoints in live generated documents probably don't bind yet; see [ROADMAP.md](ROADMAP.md).
+- If the C# language server isn't ready within 30 s, the view says so at the top, shows files on disk if there are any, and catches up when the server finishes loading.
 - Timings for each lookup, and why each refresh ran, are in the **C# X-Ray** output panel.
 
 ## Development
@@ -53,6 +54,7 @@ The tree shows what the C# language server has generated, and the language serve
 npm install
 npm test                  # unit tests
 npm run test:integration  # opens a VS Code window on sample/ (uses your installed VS Code and C# extension)
+WITH_DEVKIT=1 npm run test:integration  # same, with C# Dev Kit loaded too
 ```
 
 Press F5 in VS Code to run the extension on the `sample/` project.

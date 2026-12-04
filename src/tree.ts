@@ -32,16 +32,17 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
         const cts = (this.loading = new vscode.CancellationTokenSource());
         const found: GeneratedDocument[] = [];
         for (const source of this.sources) {
+            const started = Date.now();
             try {
                 const docs = await source.discover(cts.token);
-                this.log.info(`${source.name}: ${docs.length} generated document(s)`);
+                this.log.info(`${source.name}: ${docs.length} generated document(s) in ${Date.now() - started} ms`);
                 found.push(...docs);
                 // The first source that finds anything wins; later ones are fallbacks.
                 if (docs.length > 0) {
                     break;
                 }
             } catch (err) {
-                this.log.warn(`${source.name} failed: ${err instanceof Error ? err.message : String(err)}`);
+                this.log.warn(`${source.name} failed after ${Date.now() - started} ms: ${err instanceof Error ? err.message : String(err)}`);
             }
             if (cts.token.isCancellationRequested) {
                 return;

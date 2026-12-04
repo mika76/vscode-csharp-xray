@@ -28,21 +28,23 @@ interface CSharpExports {
 export class RoslynClient {
     private constructor(private readonly api: CSharpExports) {}
 
-    /** Activates the C# extension and waits until its language server is ready. */
-    static async connect(): Promise<RoslynClient> {
-        const ext = vscode.extensions.getExtension<CSharpExports>(CSharpExtensionId);
-        if (!ext) {
-            throw new Error(`${CSharpExtensionId} is not installed`);
+    /**
+     * Activates the C# extension and waits until its language server is ready.
+     * Gives up after `timeoutMs`: the server may never get ready (for example when C# Dev Kit
+     * fails to open the solution), and the tree must not wait forever.
+     */
+    static async connect(timeoutMs: number): Promise<RoslynClient> {
+        const api = await activateCSharp();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(
+                `the C# language server wasn't ready after ${Math.round(timeoutMs / 1000)} s`)), timeoutMs);
+        });
+        try {
+            await Promise.race([api.initializationFinished?.(), timeout]);
+        } finally {
+            clearTimeout(timer);
         }
-        // Not named `exports`: in CommonJS output that would shadow the module's own exports object.
-        const api = await ext.activate();
-        if (api.isLimitedActivation) {
-            throw new Error('The C# extension is in limited mode (e.g. an untrusted workspace)');
-        }
-        if (!api.experimental?.sendServerRequest) {
-            throw new Error('This version of the C# extension does not let other extensions send requests');
-        }
-        await api.initializationFinished?.();
         return new RoslynClient(api);
     }
 
@@ -50,9 +52,10 @@ export class RoslynClient {
      * Fires when Roslyn has finished loading (or reloading) the projects.
      * ServerState.ProjectInitializationComplete in dotnet/vscode-csharp src/lsptoolshost/server/languageServerEvents.ts.
      */
-    onProjectsLoaded(listener: () => void): vscode.Disposable {
+    static async onProjectsLoaded(listener: () => void): Promise<vscode.Disposable> {
         const ProjectInitializationComplete = 3;
-        return this.api.experimental?.languageServerEvents?.onServerStateChange(e => {
+        const api = await activateCSharp();
+        return api.experimental?.languageServerEvents?.onServerStateChange(e => {
             if (e.state === ProjectInitializationComplete) {
                 listener();
             }
@@ -62,4 +65,21 @@ export class RoslynClient {
     request<T>(method: string, params: unknown, token: vscode.CancellationToken): Promise<T> {
         return this.api.experimental!.sendServerRequest({ method, parameterStructures: 'auto' }, params, token) as Promise<T>;
     }
+}
+
+/** Activates the C# extension (without waiting for its server) and checks it can be used. */
+async function activateCSharp(): Promise<CSharpExports> {
+    const ext = vscode.extensions.getExtension<CSharpExports>(CSharpExtensionId);
+    if (!ext) {
+        throw new Error(`${CSharpExtensionId} is not installed`);
+    }
+    // Not named `exports`: in CommonJS output that would shadow the module's own exports object.
+    const api = await ext.activate();
+    if (api.isLimitedActivation) {
+        throw new Error('the C# extension is in limited mode (e.g. an untrusted workspace)');
+    }
+    if (!api.experimental?.sendServerRequest) {
+        throw new Error('this version of the C# extension does not let other extensions send requests');
+    }
+    return api;
 }

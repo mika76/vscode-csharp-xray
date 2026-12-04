@@ -14,6 +14,8 @@ export interface TestApi {
 }
 
 const ViewId = 'csharpXray.generatedFiles';
+/** How long a refresh waits for the C# language server before falling back. */
+const ConnectTimeoutMs = 30_000;
 /** Debounce for bursts of saves and file events. */
 const RefreshDelayMs = 1000;
 /** A second look, for when Roslyn hadn't loaded a new file or rerun generators yet. */
@@ -25,10 +27,7 @@ export function activate(context: vscode.ExtensionContext): TestApi {
 
     // Connect once; retry on the next refresh if it failed (e.g. the server was still starting).
     let client: Promise<RoslynClient> | undefined;
-    const connect = () => (client ??= RoslynClient.connect().then(c => {
-        subscriptions.push(c.onProjectsLoaded(() => auto('projects loaded')));
-        return c;
-    }).catch(err => {
+    const connect = () => (client ??= RoslynClient.connect(ConnectTimeoutMs).catch(err => {
         client = undefined;
         throw err;
     }));
@@ -56,6 +55,7 @@ export function activate(context: vscode.ExtensionContext): TestApi {
         view,
         scheduler,
         view.onDidChangeVisibility(e => scheduler.setVisible(e.visible)),
+        tree.onDidChangeTreeData(() => (view.message = tree.notice)),
         vscode.commands.registerCommand('csharpXray.refresh', () => tree.refresh()),
         vscode.commands.registerCommand('csharpXray.rerunGenerators', async () => {
             await vscode.commands.executeCommand('csharp.rerunSourceGenerators');
@@ -73,6 +73,11 @@ export function activate(context: vscode.ExtensionContext): TestApi {
         // The C# extension reruns generators when a build task ends.
         vscode.tasks.onDidEndTask(e => e.execution.task.group === vscode.TaskGroup.Build && auto('build finished')),
     );
+
+    // Registered up front, so a tree that gave up waiting catches up once the server is ready.
+    RoslynClient.onProjectsLoaded(() => auto('projects loaded')).then(
+        d => subscriptions.push(d),
+        err => log.warn(`Can't watch the C# language server: ${err instanceof Error ? err.message : String(err)}`));
 
     void tree.refresh();
     return { refresh: () => tree.refresh(), documents: () => tree.documents };

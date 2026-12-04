@@ -19,6 +19,7 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
     readonly onDidChangeTreeData = this.changed.event;
 
     private docs: GeneratedDocument[] | undefined;
+    private problem: string | undefined;
     private loading: vscode.CancellationTokenSource | undefined;
 
     constructor(
@@ -31,11 +32,25 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
         return this.docs;
     }
 
+    /**
+     * A short note for the top of the view when the preferred source failed, e.g. the
+     * C# language server isn't ready and the tree shows files from the last build instead.
+     */
+    get notice(): string | undefined {
+        if (!this.problem) {
+            return undefined;
+        }
+        return this.docs?.length
+            ? `Showing files from the last build: ${this.problem}.`
+            : `Couldn't ask the C# language server: ${this.problem}. See the C# X-Ray output.`;
+    }
+
     /** Re-runs discovery and redraws the tree. Returns what was found, or undefined if superseded. */
     async refresh(): Promise<readonly GeneratedDocument[] | undefined> {
         this.loading?.cancel();
         const cts = (this.loading = new vscode.CancellationTokenSource());
         const found: GeneratedDocument[] = [];
+        let problem: string | undefined;
         for (const source of this.sources) {
             const started = Date.now();
             try {
@@ -50,13 +65,16 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
                 if (cts.token.isCancellationRequested) {
                     return undefined; // A newer refresh replaced this one; not a failure.
                 }
-                this.log.warn(`${source.name} failed after ${Date.now() - started} ms: ${err instanceof Error ? err.message : String(err)}`);
+                const message = err instanceof Error ? err.message : String(err);
+                this.log.warn(`${source.name} failed after ${Date.now() - started} ms: ${message}`);
+                problem ??= message;
             }
             if (cts.token.isCancellationRequested) {
                 return undefined;
             }
         }
         this.docs = found;
+        this.problem = problem;
         this.changed.fire(undefined);
         return found;
     }

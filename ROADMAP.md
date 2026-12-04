@@ -43,8 +43,9 @@ Clicking a file opens the real `roslyn-source-generated://` document, not a copy
 
 **Open questions**
 - Does an empty workspace symbol search return anything? Decides how good fallback 2 is.
-- How do we refresh when generators re-run? Ideally Roslyn sends a notification; otherwise refresh on save and on project reload.
-- A "rerun generators" button? Related: [microsoft/vscode-dotnettools#3345](https://github.com/microsoft/vscode-dotnettools/issues/3345).
+- ~~How do we refresh when generators re-run?~~ **Done:** refresh on save, file changes, build end and project load, plus one follow-up 4 s later; only while the view is visible. There is still no Roslyn notification for "generated documents changed".
+- ~~A "rerun generators" button?~~ **Done** (calls `csharp.rerunSourceGenerators`). Related: [microsoft/vscode-dotnettools#3345](https://github.com/microsoft/vscode-dotnettools/issues/3345).
+- **Save doesn't rerun generators?** Observed 2026-12-04 with the C# extension 2.160.4 alone (no C# Dev Kit), in Balanced mode: saving a new `[Describe]` class did not produce its generated file within ~10 s, but Rerun Source Generators did. The setting's description says Balanced reruns on save. Unclear whether that's a bug or C# Dev Kit normally does it; worth checking with C# Dev Kit enabled and maybe reporting upstream.
 - **Breakpoints in generated files.** Checked 2026-12-04 with .NET SDK 10.0.403 and `[GeneratedRegex]`:
   - Generated sources are **embedded in the PDB** by default.
   - The PDB records them at `obj/<Config>/<TFM>/<GeneratorAssembly>/<GeneratorType>/<hintName>`. **No file exists there** unless something writes one.

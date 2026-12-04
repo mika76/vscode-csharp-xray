@@ -20,7 +20,16 @@ GENERATED FILES
       └─ RegexGenerator.g.cs
 ```
 
-Click a file to open the **live** generated code from the C# extension, with colors, hover and Go to Definition. Use the refresh button after changing code.
+Click a file to open the **live** generated code from the C# extension, with colors, hover and Go to Definition.
+
+### Keeping it up to date
+
+The tree refreshes by itself when the projects finish loading, after you save or add, delete or rename files, and after a build task. It only refreshes while the view is visible. Turn this off with `"csharpXray.autoRefresh": false`.
+
+The tree shows what the C# language server has generated, and the language server doesn't always rerun generators when you save. By default (`"dotnet.server.sourceGeneratorExecution": "Balanced"`) it reruns them on build or on request. If a change doesn't show up:
+
+- press **Rerun Source Generators** in the view's title bar (or build), or
+- set `"dotnet.server.sourceGeneratorExecution": "Automatic"` so generators run as you type (costs more CPU; needs a restart).
 
 ### What it does not do
 
@@ -36,7 +45,7 @@ Click a file to open the **live** generated code from the C# extension, with col
 - Roslyn has no request that lists generated files, so C# X-Ray finds them through symbol search. A generated file that declares no types or members (for example only assembly attributes) won't show up.
 - If the language server finds nothing, C# X-Ray falls back to files written by `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` under `obj/`. Those are from your last build and can be stale.
 - Breakpoints in live generated documents probably don't bind yet; see [ROADMAP.md](ROADMAP.md).
-- Timings for each lookup are in the **C# X-Ray** output panel.
+- Timings for each lookup, and why each refresh ran, are in the **C# X-Ray** output panel.
 
 ## Development
 

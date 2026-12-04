@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { GeneratedDocument, groupBy, shortTypeName } from './model';
+import { defaultCopy, FileGroup, findDiffering, FrameworkCopy, GeneratorGroup, groupDocuments, ProjectGroup } from './grouping';
+import { GeneratedDocument, shortTypeName } from './model';
 
 /** Somewhere generated documents can be found. */
 export interface DocumentSource {
@@ -8,28 +9,44 @@ export interface DocumentSource {
 }
 
 type Node =
-    | { kind: 'project'; key: string; label: string; docs: GeneratedDocument[] }
-    | { kind: 'generator'; label: string; description: string; docs: GeneratedDocument[] }
-    | { kind: 'file'; doc: GeneratedDocument }
+    | { kind: 'project'; group: ProjectGroup }
+    | { kind: 'generator'; group: GeneratorGroup; project: ProjectGroup }
+    | { kind: 'file'; file: FileGroup; project: ProjectGroup }
+    | { kind: 'copy'; copy: FrameworkCopy }
     | { kind: 'message'; label: string };
 
-/** Project -> Generator -> file. */
+/** Reads a generated document's text, to compare its copies for different frameworks. */
+export type TextReader = (doc: GeneratedDocument, token: vscode.CancellationToken) => Promise<string>;
+
+/**
+ * Project -> Generator -> file. A project that targets several frameworks is shown once and each
+ * file is listed once; a file whose text differs between frameworks expands to one entry per framework.
+ */
 export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode.Disposable {
     private readonly changed = new vscode.EventEmitter<Node | undefined>();
     readonly onDidChangeTreeData = this.changed.event;
 
     private docs: GeneratedDocument[] | undefined;
+    private groups: ProjectGroup[] = [];
+    /** Keys of files whose copies differ by framework. Kept until the next comparison finishes, to avoid flicker. */
+    private differing = new Set<string>();
     private problem: string | undefined;
     private loading: vscode.CancellationTokenSource | undefined;
 
     constructor(
         private readonly sources: DocumentSource[],
+        private readonly readText: TextReader,
         private readonly log: vscode.LogOutputChannel,
     ) {}
 
     /** What the tree currently shows; undefined before the first refresh finishes. */
     get documents(): readonly GeneratedDocument[] | undefined {
         return this.docs;
+    }
+
+    /** Files currently shown as differing between frameworks (for tests). */
+    get differingFiles(): ReadonlySet<string> {
+        return this.differing;
     }
 
     /**
@@ -74,9 +91,31 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
             }
         }
         this.docs = found;
+        this.groups = groupDocuments(found);
         this.problem = problem;
         this.changed.fire(undefined);
+        await this.compareFrameworks(cts.token);
         return found;
+    }
+
+    /** Finds files whose text differs between frameworks, and lets those expand. */
+    private async compareFrameworks(token: vscode.CancellationToken): Promise<void> {
+        const files = this.groups.flatMap(p => p.generators.flatMap(g => g.files)).filter(f => f.copies.length > 1);
+        if (files.length === 0) {
+            this.differing = new Set();
+            return;
+        }
+        const started = Date.now();
+        const differing = await findDiffering(files, doc => this.readText(doc, token), 8, () => token.isCancellationRequested);
+        if (token.isCancellationRequested) {
+            return;
+        }
+        this.log.info(`Compared ${files.length} file(s) across frameworks in ${Date.now() - started} ms: ${differing.size} differ`);
+        const same = differing.size === this.differing.size && [...differing].every(k => this.differing.has(k));
+        this.differing = differing;
+        if (!same) {
+            this.changed.fire(undefined);
+        }
     }
 
     getChildren(node?: Node): Node[] {
@@ -87,48 +126,61 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
             if (this.docs.length === 0) {
                 return [{ kind: 'message', label: 'No generated files found' }];
             }
-            return groupBy(this.docs, d => d.projectKey)
-                .map(([key, docs]): Node => ({ kind: 'project', key, label: docs[0].projectLabel, docs }))
-                .sort((a, b) => label(a).localeCompare(label(b)));
+            return this.groups.map((group): Node => ({ kind: 'project', group }));
         }
-        if (node.kind === 'project') {
-            return groupBy(node.docs, d => `${d.generatorAssembly}|${d.generatorType}`)
-                .map(([, docs]): Node => ({
-                    kind: 'generator',
-                    label: shortTypeName(docs[0].generatorType),
-                    description: docs[0].generatorAssembly,
-                    docs,
-                }))
-                .sort((a, b) => label(a).localeCompare(label(b)));
+        switch (node.kind) {
+            case 'project':
+                return [...node.group.generators]
+                    .sort((a, b) => shortTypeName(a.type).localeCompare(shortTypeName(b.type)))
+                    .map((group): Node => ({ kind: 'generator', group, project: node.group }));
+            case 'generator':
+                return node.group.files.map((file): Node => ({ kind: 'file', file, project: node.project }));
+            case 'file':
+                return node.file.copies.map((copy): Node => ({ kind: 'copy', copy }));
+            default:
+                return [];
         }
-        if (node.kind === 'generator') {
-            return [...node.docs]
-                .sort((a, b) => a.hintName.localeCompare(b.hintName))
-                .map((doc): Node => ({ kind: 'file', doc }));
-        }
-        return [];
     }
 
     getTreeItem(node: Node): vscode.TreeItem {
         switch (node.kind) {
             case 'project': {
-                const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+                const { group } = node;
+                const item = new vscode.TreeItem(group.name, vscode.TreeItemCollapsibleState.Expanded);
                 item.iconPath = new vscode.ThemeIcon('project');
-                item.description = `${node.docs.length}`;
+                item.description = [group.frameworks.join(', '), `${group.fileCount}`].filter(s => s).join(' · ');
                 return item;
             }
             case 'generator': {
-                const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Collapsed);
+                const item = new vscode.TreeItem(shortTypeName(node.group.type), vscode.TreeItemCollapsibleState.Collapsed);
                 item.iconPath = new vscode.ThemeIcon('symbol-misc');
-                item.description = node.description;
-                item.tooltip = `${node.docs[0].generatorType}\n${node.description}`;
+                item.description = node.group.assembly;
+                item.tooltip = `${node.group.type}\n${node.group.assembly}`;
                 return item;
             }
             case 'file': {
-                const item = new vscode.TreeItem(node.doc.hintName, vscode.TreeItemCollapsibleState.None);
-                item.resourceUri = node.doc.uri;
-                item.tooltip = node.doc.uri.scheme === 'file' ? node.doc.uri.fsPath : node.doc.hintName;
-                item.command = { command: 'vscode.open', title: 'Open', arguments: [node.doc.uri, { preview: true }] };
+                const { file, project } = node;
+                const differs = this.differing.has(file.key);
+                const item = new vscode.TreeItem(file.hintName,
+                    differs ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+                const open = defaultCopy(file);
+                item.resourceUri = open.doc.uri;
+                const frameworks = file.copies.map(c => c.framework).filter(f => f);
+                const inAll = frameworks.length === project.frameworks.length;
+                item.description = differs ? 'differs by framework' : inAll ? undefined : frameworks.join(', ');
+                item.tooltip = [
+                    open.doc.uri.scheme === 'file' ? open.doc.uri.fsPath : file.hintName,
+                    frameworks.length > 1 ? `Frameworks: ${frameworks.join(', ')}` : undefined,
+                    differs ? `Opens the ${open.framework} copy; expand to open another.` : undefined,
+                ].filter(s => s).join('\n');
+                item.command = openCommand(open.doc);
+                return item;
+            }
+            case 'copy': {
+                const item = new vscode.TreeItem(node.copy.framework || node.copy.doc.projectLabel, vscode.TreeItemCollapsibleState.None);
+                item.iconPath = new vscode.ThemeIcon('file-code');
+                item.tooltip = node.copy.doc.uri.scheme === 'file' ? node.copy.doc.uri.fsPath : node.copy.doc.projectLabel;
+                item.command = openCommand(node.copy.doc);
                 return item;
             }
             case 'message':
@@ -142,6 +194,6 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
     }
 }
 
-function label(node: Node): string {
-    return node.kind === 'file' ? node.doc.hintName : node.label;
+function openCommand(doc: GeneratedDocument): vscode.Command {
+    return { command: 'vscode.open', title: 'Open', arguments: [doc.uri, { preview: true }] };
 }

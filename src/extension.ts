@@ -4,13 +4,15 @@ import { DiskSource } from './diskSource';
 import { GeneratedDocument } from './model';
 import { RefreshScheduler } from './refreshScheduler';
 import { SymbolSource } from './symbolSource';
-import { DocumentSource, GeneratedFilesTree } from './tree';
+import { DocumentSource, GeneratedFilesTree, TextReader } from './tree';
 
 /** Returned from activate() for the integration tests. Not a supported API. */
 export interface TestApi {
     refresh(): Promise<readonly GeneratedDocument[] | undefined>;
     /** What the tree shows right now, without refreshing. */
     documents(): readonly GeneratedDocument[] | undefined;
+    /** Keys of files shown as differing between target frameworks. */
+    differingFiles(): ReadonlySet<string>;
 }
 
 const ViewId = 'csharpXray.generatedFiles';
@@ -34,7 +36,16 @@ export function activate(context: vscode.ExtensionContext): TestApi {
 
     // Live documents first; files on disk only if Roslyn finds none.
     const sources: DocumentSource[] = [new SymbolSource(connect), new DiskSource()];
-    const tree = new GeneratedFilesTree(sources, log);
+    // Used to compare a file's copies for different target frameworks.
+    const readText: TextReader = async (doc, token) => {
+        if (doc.uri.scheme === 'file') {
+            return Buffer.from(await vscode.workspace.fs.readFile(doc.uri)).toString('utf8');
+        }
+        const result = await (await connect()).request<{ text: string } | null>(
+            'workspace/textDocumentContent', { uri: doc.uri.toString() }, token);
+        return result?.text ?? '';
+    };
+    const tree = new GeneratedFilesTree(sources, readText, log);
     const view = vscode.window.createTreeView(ViewId, { treeDataProvider: tree, showCollapseAll: true });
 
     const scheduler = new RefreshScheduler(reason => {
@@ -80,7 +91,7 @@ export function activate(context: vscode.ExtensionContext): TestApi {
         err => log.warn(`Can't watch the C# language server: ${err instanceof Error ? err.message : String(err)}`));
 
     void tree.refresh();
-    return { refresh: () => tree.refresh(), documents: () => tree.documents };
+    return { refresh: () => tree.refresh(), documents: () => tree.documents, differingFiles: () => tree.differingFiles };
 }
 
 /** Files in the workspace that can change generator output: not build output or git internals. */

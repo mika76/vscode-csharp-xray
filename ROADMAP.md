@@ -32,7 +32,7 @@ Microsoft is blocked because C# Dev Kit's Solution Explorer has no way for other
 2. **Symbol discovery (fallback, works today).** Run workspace symbol search, or look up definitions of `partial` types, and keep results whose scheme is `roslyn-source-generated`. Misses generated files that declare no types.
 3. **Files on disk (fallback).** If the project sets `EmitCompilerGeneratedFiles`, show `obj/**/generated/**`. Needs a build and can be stale.
 
-**Tree:** Project → (target framework, only if more than one) → Generator → files.
+**Tree:** Project → Generator → files. A project that targets several frameworks is shown once ("App · net6.0, net8.0"), each file once; a file whose text differs between frameworks expands to one entry per framework, and clicking the file opens the newest framework's copy. Texts are compared with `workspace/textDocumentContent` (the URI must be sent unencoded, `toString(true)`, like the C# extension does).
 Clicking a file opens the real `roslyn-source-generated://` document, not a copy.
 
 **Rules**
@@ -51,6 +51,8 @@ Clicking a file opens the real `roslyn-source-generated://` document, not a copy
   - **Delete or rename: no.** Nothing triggers a rerun, so the old generated file stays until a save, build or Rerun. Expected, given only save/build/Rerun trigger it; not worth an upstream issue.
   - The C# extension itself only sends `workspace/_roslyn_refreshSourceGenerators` for Rerun and when a build task starts or ends.
   - Searched 2026-12-04: no open issue for this in dotnet/vscode-csharp. [dotnet/roslyn#75586](https://github.com/dotnet/roslyn/issues/75586) (Visual Studio, closed) was about diagnostics not catching up after a save-triggered rerun.
+  - **Multi-targeting:** a save reruns generators only for the saved document's project, i.e. one framework; the other framework's copy stays stale until build or Rerun (seen in the integration test with a two-framework project).
+  - **Multi-targeting, new file (C# extension 11.10.7):** a file created in a two-framework project was loaded as a standalone file-based program and never added to the project (single-framework projects are fine). That's why `sample/Multi` is separate from `sample/Sample`. Possibly worth an upstream issue; not yet checked whether one exists.
   - Setup note: C# Dev Kit can't run on Homebrew's .NET on macOS (its signed process refuses Homebrew's `libhostfxr.dylib`: "different Team IDs"), and it needs .NET runtime ≥ 10.0.9. The test runner points the test window at `/usr/local/share/dotnet` for `WITH_DEVKIT=1`.
 - **Breakpoints in generated files.** Checked 2026-12-04 with .NET SDK 10.0.403 and `[GeneratedRegex]`:
   - Generated sources are **embedded in the PDB** by default.

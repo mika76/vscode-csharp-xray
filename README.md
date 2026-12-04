@@ -22,6 +22,20 @@ GENERATED FILES
 
 Click a file to open the **live** generated code from the C# extension, with colors, hover and Go to Definition.
 
+A project that targets several frameworks is shown once, and each file is listed once:
+
+```text
+Contoso.Gateway   net6.0, net8.0 · 11
+└─ SampleSourceGenerator  SampleGenerator
+   ├─ Customer.cs
+   ├─ Order.cs              net8.0          ← only generated for net8.0
+   └─ Invoice.cs      differs by framework
+      ├─ net6.0
+      └─ net8.0
+```
+
+Clicking a file opens the copy for the newest framework. If the copies' text differs, the file expands to one entry per framework.
+
 ### Keeping it up to date
 
 The tree refreshes by itself when the projects finish loading, after you save or add, delete or rename files, and after a build task. It only refreshes while the view is visible. Turn this off with `"csharpXray.autoRefresh": false`.
@@ -46,6 +60,7 @@ The tree shows what the C# language server has generated. By default (`"dotnet.s
 - If the language server finds nothing, C# X-Ray falls back to files written by `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` under `obj/`. Those are from your last build and can be stale.
 - Breakpoints in live generated documents probably don't bind yet; see [ROADMAP.md](ROADMAP.md).
 - If the C# language server isn't ready within 30 s, the view says so at the top, shows files on disk if there are any, and catches up when the server finishes loading.
+- In a project that targets several frameworks, saving a file may rerun generators for only one of them, so the copies can differ until you build or press **Rerun Source Generators**.
 - Timings for each lookup, and why each refresh ran, are in the **C# X-Ray** output panel.
 
 ## Development

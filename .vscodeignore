@@ -4,3 +4,4 @@ sample/**
 **/*.map
 tsconfig.json
 ROADMAP.md
+out/test/**

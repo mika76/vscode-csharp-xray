@@ -1,4 +1,5 @@
-import * as vscode from 'vscode';
+// Type-only import keeps this module free of the vscode runtime, so unit tests can load it.
+import type * as vscode from 'vscode';
 
 /** Scheme Roslyn's language server uses for source-generated documents. */
 export const SourceGeneratedScheme = 'roslyn-source-generated';
@@ -38,4 +39,42 @@ export function parseSourceGeneratedUri(uri: vscode.Uri): Omit<GeneratedDocument
 export function shortTypeName(typeName: string): string {
     const i = typeName.lastIndexOf('.');
     return i >= 0 ? typeName.slice(i + 1) : typeName;
+}
+
+const generatedFileLayout = /^(.*)\/([^/]+)\/obj\/([^/]+)\/([^/]+)\/generated\/([^/]+)\/([^/]+)\/(.+)$/;
+
+/**
+ * Reads a file written by `EmitCompilerGeneratedFiles`, default layout:
+ * <project>/obj/<Config>/<TFM>/generated/<GeneratorAssembly>/<GeneratorType>/<hintName>
+ */
+export function parseGeneratedFilePath(uri: vscode.Uri): GeneratedDocument | undefined {
+    const m = generatedFileLayout.exec(uri.path);
+    if (!m) {
+        return undefined;
+    }
+    const [, parent, project, config, tfm, generatorAssembly, generatorType, hintName] = m;
+    const projectLabel = config === 'Debug' ? `${project} (${tfm})` : `${project} (${tfm}, ${config})`;
+    return {
+        uri,
+        projectKey: `${parent}/${project}|${config}|${tfm}`,
+        projectLabel,
+        generatorAssembly,
+        generatorType,
+        hintName,
+    };
+}
+
+/** Groups items by key, keeping first-seen order. */
+export function groupBy<T>(items: readonly T[], key: (item: T) => string): [string, T[]][] {
+    const map = new Map<string, T[]>();
+    for (const item of items) {
+        const k = key(item);
+        const list = map.get(k);
+        if (list) {
+            list.push(item);
+        } else {
+            map.set(k, [item]);
+        }
+    }
+    return [...map.entries()];
 }

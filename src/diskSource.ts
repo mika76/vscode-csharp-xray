@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { GeneratedDocument } from './model';
+import { GeneratedDocument, parseGeneratedFilePath } from './model';
 import { DocumentSource } from './tree';
 
 /**
@@ -14,27 +14,8 @@ export class DiskSource implements DocumentSource {
         // `null` for exclude would include node_modules; obj/ itself must not be excluded.
         const files = await vscode.workspace.findFiles('**/obj/*/*/generated/*/*/**', '**/node_modules/**', 5000, token);
         return files.flatMap(uri => {
-            const doc = fromPath(uri);
+            const doc = parseGeneratedFilePath(uri);
             return doc ? [doc] : [];
         });
     }
-}
-
-const layout = /^(.*)\/([^/]+)\/obj\/([^/]+)\/([^/]+)\/generated\/([^/]+)\/([^/]+)\/(.+)$/;
-
-export function fromPath(uri: vscode.Uri): GeneratedDocument | undefined {
-    const m = layout.exec(uri.path);
-    if (!m) {
-        return undefined;
-    }
-    const [, parent, project, config, tfm, generatorAssembly, generatorType, hintName] = m;
-    const projectLabel = config === 'Debug' ? `${project} (${tfm})` : `${project} (${tfm}, ${config})`;
-    return {
-        uri,
-        projectKey: `${parent}/${project}|${config}|${tfm}`,
-        projectLabel,
-        generatorAssembly,
-        generatorType,
-        hintName,
-    };
 }

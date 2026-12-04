@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { GeneratedDocument, shortTypeName } from './model';
+import { GeneratedDocument, groupBy, shortTypeName } from './model';
 
 /** Somewhere generated documents can be found. */
 export interface DocumentSource {
@@ -116,18 +116,4 @@ export class GeneratedFilesTree implements vscode.TreeDataProvider<Node>, vscode
 
 function label(node: Node): string {
     return node.kind === 'file' ? node.doc.hintName : node.label;
-}
-
-function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
-    const map = new Map<string, T[]>();
-    for (const item of items) {
-        const k = key(item);
-        const list = map.get(k);
-        if (list) {
-            list.push(item);
-        } else {
-            map.set(k, [item]);
-        }
-    }
-    return [...map.entries()];
 }

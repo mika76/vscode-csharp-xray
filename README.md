@@ -1,0 +1,55 @@
+# C# X-Ray
+
+See what the C# compiler produces for your code, right in VS Code.
+
+## Generated Files
+
+Source generators (`[GeneratedRegex]`, System.Text.Json, `[LibraryImport]`, CommunityToolkit.Mvvm and many more) add code that never appears in the Explorer. Visual Studio lists it under *Dependencies → Analyzers*; VS Code's Solution Explorer doesn't ([microsoft/vscode-dotnettools#362](https://github.com/microsoft/vscode-dotnettools/issues/362)).
+
+C# X-Ray adds a **Generated Files** view to the Explorer sidebar:
+
+```text
+GENERATED FILES
+└─ Sample
+   ├─ JsonSourceGenerator      System.Text.Json.SourceGeneration
+   │  ├─ SampleJsonContext.g.cs
+   │  └─ SampleJsonContext.Person.g.cs
+   ├─ LibraryImportGenerator   Microsoft.Interop.LibraryImportGenerator
+   │  └─ LibraryImports.g.cs
+   └─ RegexGenerator           System.Text.RegularExpressions.Generator
+      └─ RegexGenerator.g.cs
+```
+
+Click a file to open the **live** generated code from the C# extension, with colors, hover and Go to Definition. Use the refresh button after changing code.
+
+### What it does not do
+
+- It doesn't start its own .NET process, write files into your project, or change your settings. It only asks the C# extension's language server.
+- No build is needed.
+
+### Requirements
+
+- The [C# extension](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (installed automatically). C# Dev Kit is optional.
+
+### Known limitations
+
+- Roslyn has no request that lists generated files, so C# X-Ray finds them through symbol search. A generated file that declares no types or members (for example only assembly attributes) won't show up.
+- If the language server finds nothing, C# X-Ray falls back to files written by `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>` under `obj/`. Those are from your last build and can be stale.
+- Breakpoints in live generated documents probably don't bind yet; see [ROADMAP.md](ROADMAP.md).
+- Timings for each lookup are in the **C# X-Ray** output panel.
+
+## Development
+
+```bash
+npm install
+npm test                  # unit tests
+npm run test:integration  # opens a VS Code window on sample/ (uses your installed VS Code and C# extension)
+```
+
+Press F5 in VS Code to run the extension on the `sample/` project.
+
+Planned tools (Syntax Tree, IL / Lowered C#) are described in [ROADMAP.md](ROADMAP.md).
+
+## License
+
+MIT

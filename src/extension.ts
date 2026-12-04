@@ -14,8 +14,10 @@ export interface TestApi {
 }
 
 const ViewId = 'csharpXray.generatedFiles';
-/** Long enough for Roslyn to rerun generators after a save. */
+/** Debounce for bursts of saves and file events. */
 const RefreshDelayMs = 1000;
+/** A second look, for when Roslyn hadn't loaded a new file or rerun generators yet. */
+const FollowUpMs = 4000;
 
 export function activate(context: vscode.ExtensionContext): TestApi {
     const log = vscode.window.createOutputChannel('C# X-Ray', { log: true });
@@ -39,7 +41,7 @@ export function activate(context: vscode.ExtensionContext): TestApi {
     const scheduler = new RefreshScheduler(reason => {
         log.info(`Refreshing: ${reason}`);
         return tree.refresh();
-    }, RefreshDelayMs, { visible: view.visible });
+    }, RefreshDelayMs, { visible: view.visible, followUpMs: FollowUpMs });
 
     /** Automatic refresh, unless turned off in settings. */
     function auto(reason: string): void {

@@ -4,6 +4,8 @@
  * - Requests arriving close together become one refresh (debounce).
  * - While the view is hidden nothing runs; the view refreshes once when it becomes visible again.
  * - A request arriving while a refresh runs causes one more refresh afterwards.
+ * - Optionally, each refresh is followed by one more after `followUpMs`: Roslyn may still be
+ *   loading a new file or rerunning generators when the first refresh asks.
  */
 export class RefreshScheduler {
     private timer: unknown;
@@ -17,21 +19,26 @@ export class RefreshScheduler {
         private readonly delayMs: number,
         options: {
             visible?: boolean;
+            followUpMs?: number;
             setTimer?: (fn: () => void, ms: number) => unknown;
             clearTimer?: (handle: unknown) => void;
         } = {},
     ) {
         this.visible = options.visible ?? true;
+        this.followUpMs = options.followUpMs;
         this.setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
         this.clearTimer = options.clearTimer ?? (handle => clearTimeout(handle as ReturnType<typeof setTimeout>));
     }
 
     private readonly setTimer: (fn: () => void, ms: number) => unknown;
     private readonly clearTimer: (handle: unknown) => void;
+    private readonly followUpMs: number | undefined;
     private reasons = new Set<string>();
 
+    static readonly FollowUp = 'follow-up';
+
     /** Asks for a refresh soon. */
-    request(reason: string): void {
+    request(reason: string, delayMs = this.delayMs): void {
         if (!this.visible) {
             this.dirtyWhileHidden = true;
             return;
@@ -43,7 +50,7 @@ export class RefreshScheduler {
         this.timer = this.setTimer(() => {
             this.timer = undefined;
             void this.run();
-        }, this.delayMs);
+        }, delayMs);
     }
 
     setVisible(visible: boolean): void {
@@ -67,6 +74,7 @@ export class RefreshScheduler {
             return;
         }
         const reason = [...this.reasons].join(', ');
+        const isFollowUp = reason === RefreshScheduler.FollowUp;
         this.reasons.clear();
         this.running = true;
         try {
@@ -79,6 +87,8 @@ export class RefreshScheduler {
         if (this.pendingWhileRunning) {
             this.pendingWhileRunning = false;
             this.request('changed during refresh');
+        } else if (!isFollowUp && this.followUpMs !== undefined) {
+            this.request(RefreshScheduler.FollowUp, this.followUpMs);
         }
     }
 }

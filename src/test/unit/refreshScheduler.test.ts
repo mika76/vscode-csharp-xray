@@ -121,3 +121,33 @@ test('dispose cancels a pending refresh', () => {
     scheduler.dispose();
     assert.equal(timers.pending.size, 0);
 });
+
+test('with followUpMs, each refresh is followed by exactly one more', async () => {
+    const timers = new FakeTimers();
+    const calls: string[] = [];
+    const scheduler = new RefreshScheduler(async reason => {
+        calls.push(reason);
+    }, 10, { followUpMs: 3000, setTimer: timers.set, clearTimer: timers.clear });
+    scheduler.request('saved A.cs');
+    timers.fire();
+    await flush();
+    timers.fire();
+    await flush();
+    assert.equal(timers.pending.size, 0, 'a follow-up does not schedule another');
+    assert.deepEqual(calls, ['saved A.cs', RefreshScheduler.FollowUp]);
+});
+
+test('a new request merges with a pending follow-up and gets its own', async () => {
+    const timers = new FakeTimers();
+    const calls: string[] = [];
+    const scheduler = new RefreshScheduler(async reason => {
+        calls.push(reason);
+    }, 10, { followUpMs: 3000, setTimer: timers.set, clearTimer: timers.clear });
+    scheduler.request('a');
+    timers.fire();
+    await flush();
+    scheduler.request('b');
+    timers.fire();
+    await flush();
+    assert.deepEqual(calls.slice(0, 2), ['a', 'follow-up, b']);
+});

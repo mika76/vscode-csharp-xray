@@ -45,10 +45,12 @@ Clicking a file opens the real `roslyn-source-generated://` document, not a copy
 - Does an empty workspace symbol search return anything? Decides how good fallback 2 is.
 - ~~How do we refresh when generators re-run?~~ **Done:** refresh on save, file changes, build end and project load, plus one follow-up 4 s later; only while the view is visible. There is still no Roslyn notification for "generated documents changed".
 - ~~A "rerun generators" button?~~ **Done** (calls `csharp.rerunSourceGenerators`). Related: [microsoft/vscode-dotnettools#3345](https://github.com/microsoft/vscode-dotnettools/issues/3345).
-- **Save doesn't rerun generators.** Tested 2026-12-04 (C# extension 2.160.4, Balanced mode), both on its own and with C# Dev Kit 3.40.215 on Microsoft's .NET 10.0.404:
-  - After saving a new `[Describe]` class, no generated file appeared within 20 s. After deleting it, the generated file stayed for 20 s.
-  - Rerun Source Generators fixed both, in both setups.
-  - The setting's description says Balanced reruns "after an explicit user action, including save". Worth reporting to dotnet/vscode-csharp (repro: `npm run test:integration`, look for the SAVE-ONLY / DELETE-ONLY lines).
+- **When does Balanced mode rerun generators?** Tested 2026-12-04 (C# extension 2.160.4), on its own and with C# Dev Kit 3.40.215 on Microsoft's .NET 10.0.404. The integration test logs these as SAVE-EXISTING, SAVE-ONLY, SAVE-AFTER-LOAD and DELETE-ONLY:
+  - **Save: yes.** Roslyn's `DidSaveHandler` queues a rerun for the saved document's project. Editing `Described.cs` updated `Order.g.cs` 2.5–3.5 s after save in both setups.
+  - **Save of a brand-new file: only once Roslyn has added it to the project.** An earlier run saved too soon and saw nothing, which we first mistook for a bug. Saving again after the file loads works.
+  - **Delete or rename: no.** Nothing triggers a rerun, so the old generated file stays until a save, build or Rerun. Expected, given only save/build/Rerun trigger it; not worth an upstream issue.
+  - The C# extension itself only sends `workspace/_roslyn_refreshSourceGenerators` for Rerun and when a build task starts or ends.
+  - Searched 2026-12-04: no open issue for this in dotnet/vscode-csharp. [dotnet/roslyn#75586](https://github.com/dotnet/roslyn/issues/75586) (Visual Studio, closed) was about diagnostics not catching up after a save-triggered rerun.
   - Setup note: C# Dev Kit can't run on Homebrew's .NET on macOS (its signed process refuses Homebrew's `libhostfxr.dylib`: "different Team IDs"), and it needs .NET runtime ≥ 10.0.9. The test runner points the test window at `/usr/local/share/dotnet` for `WITH_DEVKIT=1`.
 - **Breakpoints in generated files.** Checked 2026-12-04 with .NET SDK 10.0.403 and `[GeneratedRegex]`:
   - Generated sources are **embedded in the PDB** by default.

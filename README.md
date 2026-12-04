@@ -26,7 +26,7 @@ Click a file to open the **live** generated code from the C# extension, with col
 
 The tree refreshes by itself when the projects finish loading, after you save or add, delete or rename files, and after a build task. It only refreshes while the view is visible. Turn this off with `"csharpXray.autoRefresh": false`.
 
-The tree shows what the C# language server has generated, and the language server doesn't always rerun generators when you save. By default (`"dotnet.server.sourceGeneratorExecution": "Balanced"`) it reruns them on build or on request. If a change doesn't show up:
+The tree shows what the C# language server has generated. By default (`"dotnet.server.sourceGeneratorExecution": "Balanced"`) the language server reruns generators when you save a file, build, or ask it to; not while you type. Deleting or renaming a file doesn't rerun them, and neither does saving a new file before the language server has added it to the project. If a change doesn't show up:
 
 - press **Rerun Source Generators** in the view's title bar (or build), or
 - set `"dotnet.server.sourceGeneratorExecution": "Automatic"` so generators run as you type (costs more CPU; needs a restart).

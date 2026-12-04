@@ -76,9 +76,10 @@
     }
   },
   "scripts": {
+    "vscode:prepublish": "npm run -s compile",
     "compile": "tsc -p .",
     "watch": "tsc -watch -p .",
-    "package": "npx @vscode/vsce package",
+    "package": "vsce package --allow-missing-repository --no-rewrite-relative-links",
     "test": "npm run -s compile && node --test \"out/test/unit/**/*.test.js\"",
     "test:integration": "npm run -s compile && node out/test/runIntegration.js"
   },
@@ -86,6 +87,7 @@
     "@types/node": "^20.0.0",
     "@types/vscode": "~1.95.0",
     "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
     "typescript": "^5.9.0"
   }
 }

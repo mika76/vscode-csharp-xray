@@ -55,6 +55,7 @@ npm install
 npm test                  # unit tests
 npm run test:integration  # opens a VS Code window on sample/ (uses your installed VS Code and C# extension)
 WITH_DEVKIT=1 npm run test:integration  # same, with C# Dev Kit loaded too
+npm run package           # builds csharp-xray-<version>.vsix
 ```
 
 Press F5 in VS Code to run the extension on the `sample/` project.

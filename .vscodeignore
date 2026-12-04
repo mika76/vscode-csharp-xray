@@ -5,3 +5,4 @@ sample/**
 tsconfig.json
 ROADMAP.md
 out/test/**
+.gitignore
